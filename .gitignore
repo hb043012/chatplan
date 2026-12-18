@@ -8,3 +8,5 @@ captures/
 .kotlin/
 # Firebase 설정 파일은 각자 Firebase 콘솔에서 받아 넣는다
 app/google-services.json
+hs_err_pid*.log
+replay_pid*.log
