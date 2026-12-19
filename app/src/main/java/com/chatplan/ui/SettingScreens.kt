@@ -10,9 +10,11 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,8 +81,10 @@ fun OnboardingScreen(onDone: () -> Unit) {
             Modifier.padding(pad).padding(24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("챗플랜", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("대화 속 약속을 바로 일정으로", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(AccentGradient).padding(24.dp)) {
+                Text("챗플랜", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                Text("대화 속 약속을 바로 일정으로", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.9f))
+            }
             PermissionCard(
                 title = "1. 알림 접근 권한",
                 desc = "선택한 메신저 알림에서 약속을 찾기 위해 필요해요. 감지 대상으로 고른 앱·채팅방의 메시지만 읽어요.\n" +
@@ -93,7 +99,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 if (Build.VERSION.SDK_INT >= 33) askPost.launch(Manifest.permission.POST_NOTIFICATIONS) else openAppNotificationSettings(ctx)
             }
             Text(
-                "💡 알림이 오지 않은 메시지(보고 있던 채팅방, 내가 보낸 메시지)는 복사한 뒤 빠른 설정의 [일정 만들기] 타일이나 메신저의 [공유] → 챗플랜으로 등록할 수 있어요.",
+                "알림이 오지 않은 메시지(보고 있던 채팅방, 내가 보낸 메시지)는 복사한 뒤 빠른 설정의 [일정 만들기] 타일이나 메신저의 [공유] → 챗플랜으로 등록할 수 있어요.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(
@@ -115,7 +121,7 @@ private fun PermissionCard(title: String, desc: String, granted: Boolean, onClic
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(desc, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onClick, enabled = !granted) { Text(if (granted) "허용됨 ✓" else "허용하러 가기") }
+            Button(onClick = onClick, enabled = !granted) { Text(if (granted) "허용됨" else "허용하러 가기") }
         }
     }
 }
@@ -128,8 +134,8 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
     val perms = rememberPermState()
 
     Scaffold(topBar = { TopAppBar(title = { Text("설정") }) }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
-            Header("권한")
+        Column(Modifier.padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+            Group("권한") {
             ListItem(
                 headlineContent = { Text("알림 접근 (메신저 감지)") },
                 supportingContent = { Text(if (perms.listener) "허용됨" else "꺼져 있어요 · 눌러서 설정") },
@@ -140,7 +146,8 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
                 supportingContent = { Text(if (perms.post) "허용됨" else "꺼져 있어요 · 눌러서 설정") },
                 modifier = Modifier.clickable { openAppNotificationSettings(ctx) },
             )
-            Header("감지")
+            }
+            Group("감지") {
             ListItem(
                 headlineContent = { Text("감지 대상 관리") },
                 supportingContent = { Text("감지할 앱과 채팅방 선택") },
@@ -153,12 +160,14 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
                     Switch(checked = prefs?.get(Prefs.SUGGEST_TENTATIVE) ?: true, onCheckedChange = { vm.set(Prefs.SUGGEST_TENTATIVE, it) })
                 },
             )
-            Header("일정")
+            }
+            Group("일정") {
             ListItem(
                 headlineContent = { Text("기본 알림 시점") },
                 trailingContent = { RemindPicker(prefs?.get(Prefs.REMIND_MINUTES) ?: 60) { vm.set(Prefs.REMIND_MINUTES, it) } },
             )
-            Header("데이터")
+            }
+            Group("데이터") {
             ListItem(
                 headlineContent = { Text("무시한 감지 후보 모두 삭제") },
                 modifier = Modifier.clickable {
@@ -166,6 +175,7 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
                     Toast.makeText(ctx, "삭제했어요", Toast.LENGTH_SHORT).show()
                 },
             )
+            }
             Text(
                 "감지 대상으로 고른 채팅방의 메시지만 처리하고, 일정이 없는 메시지는 저장하지 않아요. 감지 후보의 원본 메시지는 30일 뒤 자동 삭제돼요.",
                 style = MaterialTheme.typography.bodySmall,
@@ -176,9 +186,14 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
     }
 }
 
+/** 설정 항목 묶음: 제목 + 흰 카드. 카드 안 ListItem 배경을 카드색으로 맞춘다. */
 @Composable
-private fun Header(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp))
+    val cs = MaterialTheme.colorScheme
+    MaterialTheme(colorScheme = cs.copy(surface = cs.surfaceContainerHighest)) {
+        Card(Modifier.fillMaxWidth()) { Column(content = content) }
+    }
 }
 
 // ───────── 감지 대상 설정 ─────────
@@ -203,7 +218,7 @@ fun SourcesScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
                 if (app.enabled) {
                     item(key = "all-$pkg") {
                         Text(
-                            if (rooms.none { it.enabled }) "☑ 전체 채팅방 감지 중 (아래에서 고르면 고른 방만 감지)" else "선택한 채팅방만 감지",
+                            if (rooms.none { it.enabled }) "전체 채팅방 감지 중 (아래에서 고르면 고른 방만 감지)" else "선택한 채팅방만 감지",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 40.dp),
@@ -216,7 +231,7 @@ fun SourcesScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
             }
             item {
                 Text(
-                    "ℹ️ 메신저 앱의 '알림 미리보기'가 켜져 있어야 감지돼요. 알림이 온 채팅방은 자동으로 목록에 추가돼요.",
+                    "메신저 앱의 '알림 미리보기'가 켜져 있어야 감지돼요. 알림이 온 채팅방은 자동으로 목록에 추가돼요.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 12.dp),
                 )

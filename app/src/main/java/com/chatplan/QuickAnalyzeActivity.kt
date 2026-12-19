@@ -117,7 +117,7 @@ private fun QuickAnalyze(initial: String?, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).imePadding(), contentAlignment = Alignment.Center) {
         Card(Modifier.padding(20.dp).fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("📅 일정 만들기", style = MaterialTheme.typography.titleLarge)
+                Text("일정 만들기", style = MaterialTheme.typography.titleLarge)
                 when {
                     initial == null -> Text("복사한 메시지를 읽는 중…")
                     phase == Phase.LOADING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -3,6 +3,7 @@
 package com.chatplan.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +21,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,6 +89,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val RECEIVED_FORMAT = DateTimeFormatter.ofPattern("MM/dd HH:mm")
+private val HEADER_DATE = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
 private fun receivedText(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(RECEIVED_FORMAT)
 
 // ───────── 화면 1. 메인(홈) ─────────
@@ -92,44 +102,71 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
     val (todayList, later) = upcoming.partition { it.date == today }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("챗플랜") },
-                actions = { IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Default.Settings, "설정") } },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { nav.navigate("edit") },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("일정 추가") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         },
-        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate("edit") }) { Icon(Icons.Default.Add, "일정 추가") } },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            Modifier.padding(pad),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(LocalDate.now().format(HEADER_DATE), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (todayList.isEmpty()) "오늘은 여유로워요" else "오늘 일정 ${todayList.size}개",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                    }
+                }
+            }
             if (!perms.listener || !perms.post) item {
                 Card(
                     onClick = { nav.navigate("onboarding") },
-                    colors = CardDefaults.cardColors(containerColor = Amber.copy(alpha = 0.18f)),
+                    colors = CardDefaults.cardColors(containerColor = Amber.copy(alpha = 0.16f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        if (!perms.listener) "⚠️ 알림 접근 권한이 꺼져 있어 메신저 일정을 감지할 수 없어요. 눌러서 설정하기"
-                        else "⚠️ 알림 표시 권한이 꺼져 있어 제안 알림이 오지 않아요. 눌러서 설정하기",
-                        Modifier.padding(14.dp), color = AmberText,
-                    )
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = AmberText)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            if (!perms.listener) "알림 접근 권한이 꺼져 있어 메신저 일정을 감지할 수 없어요. 눌러서 설정하기"
+                            else "알림 표시 권한이 꺼져 있어 제안 알림이 오지 않아요. 눌러서 설정하기",
+                            color = AmberText, style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
             if (waiting > 0) item {
-                Card(
-                    onClick = { nav.navigate("inbox") },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(AccentGradient)
+                        .clickable(onClickLabel = "감지함 열기") { nav.navigate("inbox") }.padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("✨ 새로 감지된 일정 ${waiting}개 · 확인하기 >", Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.weight(1f)) {
+                        Text("대화에서 찾은 일정", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                        Text("${waiting}개 확인하기", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White)
+                    }
                 }
             }
-            item { SectionTitle("오늘 ${prettyDate(today)}") }
+            item { SectionTitle("오늘") }
             if (todayList.isEmpty()) item { EmptyText("오늘 일정이 없어요") }
             items(todayList, key = { it.id }) { s -> ScheduleCard(s, showDate = false) { nav.navigate("detail/${s.id}") } }
             item { SectionTitle("다가오는 일정") }
             if (later.isEmpty()) item { EmptyText("다가오는 일정이 없어요") }
             items(later, key = { it.id }) { s -> ScheduleCard(s) { nav.navigate("detail/${s.id}") } }
-            item { Spacer(Modifier.height(72.dp)) } // FAB에 가리지 않게
+            item { Spacer(Modifier.height(80.dp)) } // FAB에 가리지 않게
         }
     }
 }
@@ -144,9 +181,10 @@ fun CalendarScreen(nav: NavController, vm: MainViewModel = viewModel()) {
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("캘린더") }) },
-        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate("edit?date=$selected") }) { Icon(Icons.Default.Add, "이 날짜에 일정 추가") } },
+        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate("edit?date=$selected") }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Icon(Icons.Default.Add, "이 날짜에 일정 추가") } },
     ) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp)) {
+          Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "이전 달") }
                 Text("${month.year}년 ${month.monthValue}월", Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
@@ -169,8 +207,8 @@ fun CalendarScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                     repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Text("${prettyDate(selected.toString())} 일정", style = MaterialTheme.typography.titleSmall)
+          } }
+            SectionTitle("${prettyDate(selected.toString())} 일정")
             val day = byDate[selected.toString()].orEmpty()
             LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (day.isEmpty()) item { EmptyText("일정이 없어요") }
@@ -183,9 +221,11 @@ fun CalendarScreen(nav: NavController, vm: MainViewModel = viewModel()) {
 @Composable
 private fun DayCell(d: LocalDate?, modifier: Modifier, selected: Boolean, hasEvent: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier.aspectRatio(1f).padding(2.dp).clip(CircleShape)
+        modifier.aspectRatio(1f).padding(2.dp).clip(shape)
             .background(if (selected) colors.primary else Color.Transparent)
+            .then(if (d == LocalDate.now() && !selected) Modifier.border(1.5.dp, colors.primary, shape) else Modifier)
             .clickable(enabled = d != null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -198,6 +238,7 @@ private fun DayCell(d: LocalDate?, modifier: Modifier, selected: Boolean, hasEve
                     else -> colors.onSurface
                 },
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected || d == LocalDate.now()) FontWeight.Bold else null,
             )
             Box(
                 Modifier.size(5.dp).clip(CircleShape)
@@ -220,7 +261,7 @@ fun InboxScreen(nav: NavController, vm: MainViewModel = viewModel()) {
         Column(Modifier.padding(pad)) {
             TabRow(selectedTabIndex = tab) {
                 listOf("대기 $waiting", "등록됨", "무시됨").forEachIndexed { i, title ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -244,25 +285,38 @@ private fun CandidateCard(c: DetectedCandidate, onRegister: () -> Unit, onEdit: 
     val ctx = LocalContext.current
     val ex = remember(c.aiResultJson) { c.aiResultJson?.let { runCatching { parseExtracted(it) }.getOrNull() } }
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SourceBadge(c.sourceApp)
                 Spacer(Modifier.width(8.dp))
                 Text("${appLabel(ctx, c.sourceApp)} · ${c.sourceRoom}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(receivedText(c.receivedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("\"${c.originalText}\"", style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // 원본 메시지는 말풍선처럼
+            Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)) {
+                Text(
+                    c.originalText, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
+            }
             when {
-                ex != null && ex.hasSchedule -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("→ ${prettyDate(ex.date!!)} ${timeText(ex.startTime, ex.endTime)} ${ex.title}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    if (ex.status == "TENTATIVE") TentativeChip()
+                ex != null && ex.hasSchedule -> Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(ex.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("${prettyDate(ex.date!!)} ${timeText(ex.startTime, ex.endTime)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        if (ex.status == "TENTATIVE") TentativeChip()
+                    }
                 }
-                c.state == CandidateState.PENDING -> Text("⏳ 분석 대기 (네트워크가 연결되면 다시 분석해요)", color = AmberText, style = MaterialTheme.typography.bodySmall)
-                c.state == CandidateState.FAILED -> Text("⚠️ 수동 확인 필요", color = AmberText, style = MaterialTheme.typography.bodySmall)
+                c.state == CandidateState.PENDING -> Text("분석 대기 중 · 네트워크가 연결되면 다시 분석해요", color = AmberText, style = MaterialTheme.typography.bodySmall)
+                c.state == CandidateState.FAILED -> Text("자동 분석 실패 · 직접 확인해 주세요", color = AmberText, style = MaterialTheme.typography.bodySmall)
             }
             when (c.state) {
                 CandidateState.SUGGESTED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRegister) { Text("등록") }
+                    Button(onClick = onRegister, modifier = Modifier.weight(1f)) { Text("등록") }
                     OutlinedButton(onClick = onEdit) { Text("수정") }
                     TextButton(onClick = onIgnore) { Text("무시") }
                 }
@@ -291,25 +345,32 @@ fun DetailScreen(nav: NavController, id: Long, vm: MainViewModel = viewModel()) 
             Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(sch.title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                if (sch.status == "TENTATIVE") TentativeChip() else ConfirmedChip()
-            }
-            Text("📅  ${LocalDate.parse(sch.date).format(FULL_DATE)}")
-            Text("🕒  ${timeText(sch.startTime, sch.endTime)}")
-            sch.location?.let { Text("📍  $it") }
-            sch.memo?.let { Text("📝  $it") }
-            Text("⏰  ${remindLabel(sch.remindMinutes)}")
-            if (sch.sourceApp != null) {
-                HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("출처", style = MaterialTheme.typography.titleSmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SourceBadge(sch.sourceApp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("${appLabel(ctx, sch.sourceApp)} · ${sch.sourceRoom.orEmpty()}")
+            if (sch.status == "TENTATIVE") TentativeChip() else ConfirmedChip()
+            Text(sch.title, style = MaterialTheme.typography.headlineMedium)
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    InfoRow(Icons.Default.DateRange, "${LocalDate.parse(sch.date).format(FULL_DATE)} · ${timeText(sch.startTime, sch.endTime)}")
+                    sch.location?.let { InfoRow(Icons.Default.Place, it) }
+                    sch.memo?.let { InfoRow(Icons.Default.Edit, it) }
+                    InfoRow(Icons.Default.Notifications, remindLabel(sch.remindMinutes))
                 }
-                candidate?.let {
-                    Text("\"${it.originalText}\"  · ${receivedText(it.receivedAt)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (sch.sourceApp != null) {
+                SectionTitle("출처")
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SourceBadge(sch.sourceApp)
+                            Spacer(Modifier.width(10.dp))
+                            Text("${appLabel(ctx, sch.sourceApp)} · ${sch.sourceRoom.orEmpty()}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            candidate?.let { Text(receivedText(it.receivedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        }
+                        candidate?.let {
+                            Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)) {
+                                Text(it.originalText, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -318,7 +379,7 @@ fun DetailScreen(nav: NavController, id: Long, vm: MainViewModel = viewModel()) 
                 Button(
                     onClick = { confirmDelete = true },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
                 ) { Text("삭제") }
             }
         }

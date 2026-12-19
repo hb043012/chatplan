@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -97,7 +100,7 @@ fun ScheduleForm(f: FormState, conflict: Schedule?, modifier: Modifier = Modifie
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(f.title, { f.title = it }, label = { Text("제목") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) { Text("📅  ${f.date.format(DATE_FORMAT)}") }
+        OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.fillMaxWidth()) { IconText(Icons.Default.DateRange, f.date.format(DATE_FORMAT)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = f.start == null, onCheckedChange = { allDay ->
                 if (allDay) {
@@ -114,7 +117,7 @@ fun ScheduleForm(f: FormState, conflict: Schedule?, modifier: Modifier = Modifie
         }
         f.start?.let { start ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { pickTime = "start" }, modifier = Modifier.weight(1f)) { Text("🕒 $start") }
+                OutlinedButton(onClick = { pickTime = "start" }, modifier = Modifier.weight(1f)) { Text(start) }
                 Text("~")
                 OutlinedButton(onClick = { pickTime = "end" }, modifier = Modifier.weight(1f)) { Text(f.end ?: "종료 시간") }
             }
@@ -122,7 +125,7 @@ fun ScheduleForm(f: FormState, conflict: Schedule?, modifier: Modifier = Modifie
         OutlinedTextField(f.location, { f.location = it }, label = { Text("장소") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(f.memo, { f.memo = it }, label = { Text("메모·준비물") }, minLines = 2, modifier = Modifier.fillMaxWidth())
         RemindPicker(f.remind) { f.remind = it }
-        conflict?.let { Text("⚠️ ${it.startTime} '${it.title}'와 겹쳐요", color = AmberText) }
+        conflict?.let { Text("${it.startTime} '${it.title}' 일정과 시간이 겹쳐요", color = AmberText, style = MaterialTheme.typography.bodyMedium) }
         f.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 
@@ -140,7 +143,7 @@ fun ScheduleForm(f: FormState, conflict: Schedule?, modifier: Modifier = Modifie
 fun RemindPicker(value: Int, onChange: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) { Text("⏰ 알림: ${remindLabel(value)} ▾") }
+        OutlinedButton(onClick = { open = true }) { IconText(Icons.Default.Notifications, "알림: ${remindLabel(value)}") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             REMIND_OPTIONS.forEach { (minutes, label) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = {

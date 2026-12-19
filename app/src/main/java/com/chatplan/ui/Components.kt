@@ -2,16 +2,31 @@ package com.chatplan.ui
 
 import android.content.Context
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,7 +51,6 @@ import androidx.navigation.NavController
 import com.chatplan.core.Notifier
 import com.chatplan.core.appLabel
 import com.chatplan.core.prettyDate
-import com.chatplan.core.timeText
 import com.chatplan.data.Schedule
 
 /** 출처 앱 아이콘. 앱이 없거나 직접 입력이면 짧은 이름 칩. */
@@ -56,49 +70,79 @@ fun SourceBadge(pkg: String?) {
 }
 
 @Composable
-fun TentativeChip() {
-    Surface(color = Amber.copy(alpha = 0.18f), shape = RoundedCornerShape(8.dp)) {
-        Text("⚠️ 미확정", Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = AmberText, style = MaterialTheme.typography.labelSmall)
+private fun Pill(text: String, bg: Color, fg: Color, icon: ImageVector? = null) {
+    Surface(color = bg, shape = CircleShape) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(text, color = fg, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
 @Composable
-fun ConfirmedChip() {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(8.dp)) {
-        Text("확정", Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelSmall)
-    }
-}
+fun TentativeChip() = Pill("미확정", Amber.copy(alpha = 0.18f), AmberText, Icons.Default.Warning)
+
+@Composable
+fun ConfirmedChip() = Pill("확정", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, Icons.Default.Check)
 
 @Composable
 fun ScheduleCard(s: Schedule, showDate: Boolean = true, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val tentative = s.status == "TENTATIVE"
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            SourceBadge(s.sourceApp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    listOfNotNull(if (showDate) prettyDate(s.date) else null, timeText(s.startTime, s.endTime)).joinToString(" "),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(s.title, style = MaterialTheme.typography.titleMedium)
-                listOfNotNull(s.location, s.sourceRoom).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        Row(Modifier.height(IntrinsicSize.Min).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 왼쪽 시간 블록
+            Column(Modifier.width(56.dp)) {
+                Text(s.startTime ?: "종일", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                s.endTime?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
             }
-            if (s.status == "TENTATIVE") TentativeChip()
+            Box(
+                Modifier.width(4.dp).fillMaxHeight().clip(CircleShape)
+                    .background(if (tentative) SolidColor(Amber) else AccentGradient),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (showDate) Text(prettyDate(s.date), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                listOfNotNull(s.location, s.sourceRoom).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (tentative) Box(Modifier.padding(top = 4.dp)) { TentativeChip() }
+            }
+            Spacer(Modifier.width(8.dp))
+            SourceBadge(s.sourceApp)
         }
     }
 }
 
 @Composable
 fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
 }
 
 @Composable
 fun EmptyText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text, Modifier.padding(vertical = 28.dp), textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 상세 화면의 아이콘 + 내용 한 줄 */
+@Composable
+fun InfoRow(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp).size(20.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 @Composable
@@ -123,4 +167,12 @@ fun rememberPermState(): PermState {
         onPauseOrDispose { }
     }
     return state
+}
+
+/** 버튼 안의 아이콘 + 글자 */
+@Composable
+fun IconText(icon: ImageVector, text: String) {
+    Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text(text)
 }
