@@ -1,12 +1,10 @@
 package com.chatplan.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -15,46 +13,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Violet = Color(0xFF6C47FF)
-val Pink = Color(0xFFFF5C8A)
+val Lime = Color(0xFFD4FF3A)
+val Mint = Color(0xFF7CF5C4)
+val Lavender = Color(0xFF8B7CFF)
+val OnAccent = Color(0xFF0B0B0F) // 라임 위 글자
 val Amber = Color(0xFFF59E0B)
-val AmberText = Color(0xFFB45309)
+val AmberText = Color(0xFFFFC266)
 
 /** 홈 배너·강조 영역용 그라데이션 */
-val AccentGradient = Brush.linearGradient(listOf(Violet, Pink))
+val AccentGradient = Brush.linearGradient(listOf(Lime, Mint))
 
-private val Light = lightColorScheme(
-    primary = Violet,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFEDE8FF),
-    onPrimaryContainer = Color(0xFF2A1580),
-    secondaryContainer = Color(0xFFEDE8FF),
-    onSecondaryContainer = Color(0xFF2A1580),
-    background = Color(0xFFF5F5F9),
-    surface = Color(0xFFF5F5F9),
-    onSurface = Color(0xFF16161D),
-    onSurfaceVariant = Color(0xFF5E5E6E),
-    surfaceContainerHighest = Color.White, // 카드
-    surfaceContainerHigh = Color.White, // 다이얼로그
-    surfaceContainer = Color.White, // 하단 내비게이션
-    outlineVariant = Color(0xFFE4E4EC),
-)
-
+// 다크 전용 테마: 거의 검정 배경 + 라임 포인트 + 라벤더 보조
 private val Dark = darkColorScheme(
-    primary = Color(0xFFB4A3FF),
-    onPrimary = Color(0xFF22106B),
-    primaryContainer = Color(0xFF3A2A8C),
-    onPrimaryContainer = Color(0xFFEDE8FF),
-    secondaryContainer = Color(0xFF3A2A8C),
-    onSecondaryContainer = Color(0xFFEDE8FF),
-    background = Color(0xFF0F0F14),
-    surface = Color(0xFF0F0F14),
-    onSurface = Color(0xFFEDEDF3),
-    onSurfaceVariant = Color(0xFFA6A6B5),
-    surfaceContainerHighest = Color(0xFF1C1C24),
-    surfaceContainerHigh = Color(0xFF1C1C24),
-    surfaceContainer = Color(0xFF16161D),
-    outlineVariant = Color(0xFF2A2A34),
+    primary = Lime,
+    onPrimary = OnAccent,
+    primaryContainer = Color(0xFF2A3212),
+    onPrimaryContainer = Lime,
+    secondary = Lavender,
+    onSecondary = OnAccent,
+    secondaryContainer = Color(0xFF26223F),
+    onSecondaryContainer = Color(0xFFD9D3FF),
+    background = Color(0xFF0B0B0F),
+    surface = Color(0xFF0B0B0F),
+    onSurface = Color(0xFFF2F2F5),
+    onSurfaceVariant = Color(0xFF9A9AA8),
+    surfaceContainerHighest = Color(0xFF17171F), // 카드
+    surfaceContainerHigh = Color(0xFF1C1C26), // 다이얼로그
+    surfaceContainer = Color(0xFF111117), // 하단 내비게이션
+    outline = Color(0xFF3A3A48),
+    outlineVariant = Color(0xFF262630),
+    errorContainer = Color(0xFF3B1418),
+    onErrorContainer = Color(0xFFFFB4B4),
 )
 
 // 제목은 굵고 촘촘하게, 본문 16sp, 보조 13sp (기획서 디자인 가이드)
@@ -81,7 +70,7 @@ private val AppShapes = Shapes(
 @Composable
 fun ChatPlanTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        colorScheme = Dark,
         typography = AppTypography,
         shapes = AppShapes,
         content = content,

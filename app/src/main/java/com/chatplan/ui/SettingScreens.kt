@@ -82,8 +82,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(AccentGradient).padding(24.dp)) {
-                Text("챗플랜", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                Text("대화 속 약속을 바로 일정으로", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.9f))
+                Text("챗플랜", style = MaterialTheme.typography.headlineMedium, color = OnAccent)
+                Text("대화 속 약속을 바로 일정으로", style = MaterialTheme.typography.titleMedium, color = OnAccent.copy(alpha = 0.9f))
             }
             PermissionCard(
                 title = "1. 알림 접근 권한",

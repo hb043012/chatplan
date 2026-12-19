@@ -65,6 +65,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -113,7 +115,8 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
         },
     ) { pad ->
         LazyColumn(
-            Modifier.padding(pad),
+            // 왼쪽 위에서 번지는 라벤더 글로우
+            Modifier.background(Brush.radialGradient(listOf(Lavender.copy(alpha = 0.22f), Color.Transparent), center = Offset.Zero, radius = 1100f)).padding(pad),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -152,11 +155,11 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("대화에서 찾은 일정", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
-                        Text("${waiting}개 확인하기", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                        Text("대화에서 찾은 일정", color = OnAccent.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge)
+                        Text("${waiting}개 확인하기", color = OnAccent, style = MaterialTheme.typography.titleLarge)
                     }
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White)
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(OnAccent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = OnAccent)
                     }
                 }
             }
