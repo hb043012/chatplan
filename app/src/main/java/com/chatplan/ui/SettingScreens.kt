@@ -51,9 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -151,7 +149,7 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
             ListItem(
                 headlineContent = { Text("감지 대상 관리") },
                 supportingContent = { Text("감지할 앱과 채팅방 선택") },
-                modifier = Modifier.clickable { nav.navigate("sources") },
+                modifier = Modifier.clickable { nav.navigate(Routes.SOURCES) },
             )
             ListItem(
                 headlineContent = { Text("미확정 일정도 제안") },

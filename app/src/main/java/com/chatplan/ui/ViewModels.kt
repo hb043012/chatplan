@@ -7,8 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.chatplan.ai.parseExtracted
+import com.chatplan.ai.extracted
 import com.chatplan.core.Pipeline
 import com.chatplan.core.Prefs
 import com.chatplan.core.dataStore
@@ -25,6 +26,11 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** 화면 동작은 결과를 기다리지 않으므로 viewModelScope에서 실행만 한다. */
+private fun ViewModel.launch(block: suspend () -> Unit) {
+    viewModelScope.launch { block() }
+}
+
 /** 홈·캘린더·감지함·상세 화면 */
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val dao = app.dao
@@ -39,15 +45,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun schedule(id: Long) = dao.scheduleFlow(id)
     suspend fun candidate(id: Long) = dao.candidate(id)
 
-    fun register(c: DetectedCandidate) = bg { Pipeline.register(app, c) }
-    fun ignore(c: DetectedCandidate) = bg { Pipeline.ignore(app, c) }
-    fun retry() = bg { Pipeline.retryPending(app) }
-    fun deleteIgnored() = bg { dao.deleteIgnored() }
-    fun delete(s: Schedule) = bg { Pipeline.delete(app, s) }
-
-    private fun bg(block: suspend () -> Unit) {
-        viewModelScope.launch { block() }
-    }
+    fun register(c: DetectedCandidate) = launch { Pipeline.register(app, c) }
+    fun ignore(c: DetectedCandidate) = launch { Pipeline.ignore(app, c) }
+    fun retry() = launch { Pipeline.retryPending(app) }
+    fun deleteIgnored() = launch { dao.deleteIgnored() }
+    fun delete(s: Schedule) = launch { Pipeline.delete(app, s) }
 }
 
 /** 등록/수정 화면. 내비게이션 인자: id(수정할 일정), cand(감지 후보), date(캘린더에서 고른 날짜) */
@@ -69,7 +71,7 @@ class EditViewModel(private val app: Application, handle: SavedStateHandle) : An
             if (id != 0L) app.dao.schedule(id)?.let { base = it; form.fill(it) }
             if (candidateId != 0L) app.dao.candidate(candidateId)?.let { c ->
                 candidate = c
-                val ex = c.aiResultJson?.let { runCatching { parseExtracted(it) }.getOrNull() }
+                val ex = c.extracted()
                 if (ex != null && ex.hasSchedule) { form.fill(ex) } else { form.memo = c.originalText }
             }
             loaded = true
@@ -94,25 +96,11 @@ class SettingsViewModel(private val app: Application) : AndroidViewModel(app) {
     val prefs = app.dataStore.data.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val sources = dao.sources().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun <T> set(key: Preferences.Key<T>, value: T) {
-        viewModelScope.launch { Prefs.set(app, key, value) }
-    }
-
-    fun toggle(s: MonitoredSource) {
-        viewModelScope.launch { dao.update(s.copy(enabled = !s.enabled)) }
-    }
-
-    fun addRoom(appRow: MonitoredSource, name: String) {
-        viewModelScope.launch {
-            dao.insert(MonitoredSource(packageName = appRow.packageName, appName = appRow.appName, roomName = name.trim(), enabled = true))
-        }
-    }
-
-    fun delete(s: MonitoredSource) {
-        viewModelScope.launch { dao.delete(s) }
-    }
-
-    fun deleteIgnored() {
-        viewModelScope.launch { dao.deleteIgnored() }
+    fun <T> set(key: Preferences.Key<T>, value: T) = launch { Prefs.set(app, key, value) }
+    fun toggle(s: MonitoredSource) = launch { dao.update(s.copy(enabled = !s.enabled)) }
+    fun delete(s: MonitoredSource) = launch { dao.delete(s) }
+    fun deleteIgnored() = launch { dao.deleteIgnored() }
+    fun addRoom(appRow: MonitoredSource, name: String) = launch {
+        dao.insert(MonitoredSource(packageName = appRow.packageName, appName = appRow.appName, roomName = name.trim(), enabled = true))
     }
 }

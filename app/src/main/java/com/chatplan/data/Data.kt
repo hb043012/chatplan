@@ -24,6 +24,11 @@ object CandidateState {
     val WAITING = listOf(SUGGESTED, PENDING, FAILED)
 }
 
+object ScheduleStatus {
+    const val CONFIRMED = "CONFIRMED"
+    const val TENTATIVE = "TENTATIVE" // 미확정 ("3시쯤 어때?")
+}
+
 @Entity(tableName = "schedule")
 data class Schedule(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -33,7 +38,7 @@ data class Schedule(
     val endTime: String? = null,
     val location: String? = null,
     val memo: String? = null,
-    val status: String = "CONFIRMED", // CONFIRMED / TENTATIVE
+    val status: String = ScheduleStatus.CONFIRMED,
     val sourceApp: String? = null,     // 출처 앱 패키지명, 직접 입력이면 null
     val sourceRoom: String? = null,
     val candidateId: Long? = null,

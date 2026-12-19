@@ -5,11 +5,12 @@ import android.util.Log
 import com.chatplan.ai.Extracted
 import com.chatplan.ai.Extractor
 import com.chatplan.ai.MalformedAiResponse
-import com.chatplan.ai.parseExtracted
+import com.chatplan.ai.extracted
 import com.chatplan.dao
 import com.chatplan.data.CandidateState
 import com.chatplan.data.DetectedCandidate
 import com.chatplan.data.Schedule
+import com.chatplan.data.ScheduleStatus
 import kotlin.coroutines.cancellation.CancellationException
 
 /** 감지 → AI 분석 → 제안 → 등록 흐름 */
@@ -23,50 +24,47 @@ object Pipeline {
             sourceApp = pkg, sourceRoom = room, originalText = messages.last(),
             receivedAt = receivedAt, state = CandidateState.PENDING,
         )
-        val (ex, json) = try {
-            Extractor.extract(messages, receivedAt)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: MalformedAiResponse) {
-            ctx.dao.insert(candidate.copy(state = CandidateState.FAILED))
-            return
-        } catch (e: Exception) {
-            Log.w(TAG, "AI 분석 실패, 분석 대기로 저장", e)
-            ctx.dao.insert(candidate) // 네트워크가 돌아오면 retryPending에서 다시 분석
-            return
-        }
-        suggest(ctx, candidate, ex, json)
-    }
-
-    private suspend fun suggest(ctx: Context, c: DetectedCandidate, ex: Extracted, json: String) {
-        val skip = !ex.hasSchedule || (ex.status == "TENTATIVE" && !Prefs.suggestTentative(ctx))
-        if (skip) {
-            // 일정이 없는 메시지는 저장하지 않는다 (개인정보 보호)
-            if (c.id != 0L) ctx.dao.delete(c)
-            return
-        }
-        var saved = c.copy(aiResultJson = json, type = ex.type, state = CandidateState.SUGGESTED)
-        if (c.id == 0L) saved = saved.copy(id = ctx.dao.insert(saved)) else ctx.dao.update(saved)
-        Notifier.suggest(ctx, saved, ex, findConflict(ctx, ex.date!!, ex.startTime, ex.endTime))
+        analyze(ctx, candidate, messages)
     }
 
     /** 분석 대기·실패 후보를 다시 분석한다. 앱을 열 때와 감지함의 [다시 분석]에서 호출. */
     suspend fun retryPending(ctx: Context) {
         for (c in ctx.dao.retryable()) {
-            val (ex, json) = try {
-                Extractor.extract(listOf(c.originalText), c.receivedAt)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: MalformedAiResponse) {
-                ctx.dao.update(c.copy(state = CandidateState.FAILED))
-                continue
-            } catch (e: Exception) {
-                Log.w(TAG, "아직 분석할 수 없음", e)
-                return // 아직 오프라인이면 다음 기회에
-            }
-            suggest(ctx, c, ex, json)
+            if (!analyze(ctx, c, listOf(c.originalText))) return // 아직 오프라인이면 다음 기회에
         }
     }
+
+    /**
+     * 후보를 AI로 분석해 결과에 따라 저장·제안·삭제한다.
+     * 네트워크·API 오류로 분석하지 못했으면 '분석 대기'로 남기고 false.
+     */
+    private suspend fun analyze(ctx: Context, c: DetectedCandidate, messages: List<String>): Boolean {
+        val (ex, json) = try {
+            Extractor.extract(messages, c.receivedAt)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: MalformedAiResponse) {
+            upsert(ctx, c.copy(state = CandidateState.FAILED))
+            return true
+        } catch (e: Exception) {
+            Log.w(TAG, "AI 분석 실패, 분석 대기로 저장", e)
+            upsert(ctx, c)
+            return false
+        }
+        val skip = !ex.hasSchedule || (ex.status == ScheduleStatus.TENTATIVE && !Prefs.suggestTentative(ctx))
+        if (skip) {
+            // 일정이 없는 메시지는 저장하지 않는다 (개인정보 보호)
+            if (c.id != 0L) ctx.dao.delete(c)
+            return true
+        }
+        val saved = upsert(ctx, c.copy(aiResultJson = json, type = ex.type, state = CandidateState.SUGGESTED))
+        Notifier.suggest(ctx, saved, ex, findConflict(ctx, ex.date!!, ex.startTime, ex.endTime))
+        return true
+    }
+
+    /** 새 후보면 추가, 있던 후보면 갱신. id가 채워진 후보를 돌려준다. */
+    private suspend fun upsert(ctx: Context, c: DetectedCandidate): DetectedCandidate =
+        if (c.id == 0L) c.copy(id = ctx.dao.insert(c)) else c.also { ctx.dao.update(it) }
 
     suspend fun startup(ctx: Context) {
         ctx.dao.deleteCandidatesBefore(System.currentTimeMillis() - KEEP_MILLIS) // 원본 메시지는 30일 보관
@@ -87,8 +85,7 @@ object Pipeline {
 
     /** 제안 알림·감지함의 [등록] */
     suspend fun register(ctx: Context, c: DetectedCandidate) {
-        val ex = parseExtracted(c.aiResultJson ?: return)
-        if (!ex.hasSchedule) return
+        val ex = c.extracted()?.takeIf { it.hasSchedule } ?: return
         val s = ex.toSchedule(Prefs.remind(ctx)).copy(sourceApp = c.sourceApp, sourceRoom = c.sourceRoom, candidateId = c.id)
         saveSchedule(ctx, s, c)
     }

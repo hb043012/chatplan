@@ -1,11 +1,11 @@
 package com.chatplan
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import android.graphics.Color
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -16,8 +16,8 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
@@ -49,6 +49,7 @@ import com.chatplan.ui.EditScreen
 import com.chatplan.ui.HomeScreen
 import com.chatplan.ui.InboxScreen
 import com.chatplan.ui.OnboardingScreen
+import com.chatplan.ui.Routes
 import com.chatplan.ui.SettingsScreen
 import com.chatplan.ui.SourcesScreen
 import kotlinx.coroutines.Dispatchers
@@ -78,17 +79,17 @@ class MainActivity : ComponentActivity() {
 private data class TabItem(val route: String, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
-    TabItem("home", "홈", Icons.Default.Home),
-    TabItem("calendar", "캘린더", Icons.Default.DateRange),
-    TabItem("inbox", "감지함", Icons.Default.Email),
-    TabItem("settings", "설정", Icons.Default.Settings),
+    TabItem(Routes.HOME, "홈", Icons.Default.Home),
+    TabItem(Routes.CALENDAR, "캘린더", Icons.Default.DateRange),
+    TabItem(Routes.INBOX, "감지함", Icons.Default.Email),
+    TabItem(Routes.SETTINGS, "설정", Icons.Default.Settings),
 )
 
 @Composable
 private fun ChatPlanNav(request: Intent?, onHandled: () -> Unit) {
     val ctx = LocalContext.current
     var start by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { start = if (ctx.dataStore.data.first()[Prefs.ONBOARDED] == true) "home" else "onboarding" }
+    LaunchedEffect(Unit) { start = if (ctx.dataStore.data.first()[Prefs.ONBOARDED] == true) Routes.HOME else Routes.ONBOARDING }
     val startRoute = start ?: return // 설정을 읽는 잠깐 동안은 빈 화면
 
     val nav = rememberNavController()
@@ -103,7 +104,7 @@ private fun ChatPlanNav(request: Intent?, onHandled: () -> Unit) {
                         selected = route == tab.route,
                         onClick = {
                             nav.navigate(tab.route) {
-                                popUpTo("home") { saveState = true }
+                                popUpTo(Routes.HOME) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
                             }
@@ -121,24 +122,24 @@ private fun ChatPlanNav(request: Intent?, onHandled: () -> Unit) {
         },
     ) { pad ->
         NavHost(nav, startDestination = startRoute, modifier = Modifier.padding(pad).consumeWindowInsets(pad)) {
-            composable("onboarding") {
+            composable(Routes.ONBOARDING) {
                 OnboardingScreen {
-                    nav.navigate("home") {
-                        popUpTo("onboarding") { inclusive = true }
+                    nav.navigate(Routes.HOME) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
                         launchSingleTop = true
                     }
                 }
             }
-            composable("home") { HomeScreen(nav) }
-            composable("calendar") { CalendarScreen(nav) }
-            composable("inbox") { InboxScreen(nav) }
-            composable("settings") { SettingsScreen(nav) }
-            composable("sources") { SourcesScreen(nav) }
-            composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+            composable(Routes.HOME) { HomeScreen(nav) }
+            composable(Routes.CALENDAR) { CalendarScreen(nav) }
+            composable(Routes.INBOX) { InboxScreen(nav) }
+            composable(Routes.SETTINGS) { SettingsScreen(nav) }
+            composable(Routes.SOURCES) { SourcesScreen(nav) }
+            composable(Routes.DETAIL, arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 DetailScreen(nav, it.arguments?.getLong("id") ?: 0L)
             }
             composable(
-                "edit?id={id}&cand={cand}&date={date}",
+                Routes.EDIT,
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType; defaultValue = 0L },
                     navArgument("cand") { type = NavType.LongType; defaultValue = 0L },
@@ -152,8 +153,8 @@ private fun ChatPlanNav(request: Intent?, onHandled: () -> Unit) {
         val r = request ?: return@LaunchedEffect
         val candidateId = r.getLongExtra(Notifier.EXTRA_EDIT_CANDIDATE, 0L)
         when {
-            candidateId != 0L -> nav.navigate("edit?cand=$candidateId")
-            r.getStringExtra(Notifier.EXTRA_OPEN) == "inbox" -> nav.navigate("inbox") { launchSingleTop = true }
+            candidateId != 0L -> nav.navigate(Routes.edit(cand = candidateId))
+            r.getStringExtra(Notifier.EXTRA_OPEN) == "inbox" -> nav.navigate(Routes.INBOX) { launchSingleTop = true }
         }
         onHandled()
     }

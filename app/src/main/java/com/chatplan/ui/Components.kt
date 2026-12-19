@@ -21,12 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,8 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -52,6 +52,7 @@ import com.chatplan.core.Notifier
 import com.chatplan.core.appLabel
 import com.chatplan.core.prettyDate
 import com.chatplan.data.Schedule
+import com.chatplan.data.ScheduleStatus
 
 /** 출처 앱 아이콘. 앱이 없거나 직접 입력이면 짧은 이름 칩. */
 @Composable
@@ -91,7 +92,7 @@ fun ConfirmedChip() = Pill("확정", MaterialTheme.colorScheme.primaryContainer,
 @Composable
 fun ScheduleCard(s: Schedule, showDate: Boolean = true, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val tentative = s.status == "TENTATIVE"
+    val tentative = s.status == ScheduleStatus.TENTATIVE
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.height(IntrinsicSize.Min).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             // 왼쪽 시간 블록
@@ -175,4 +176,15 @@ fun IconText(icon: ImageVector, text: String) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
     Spacer(Modifier.width(8.dp))
     Text(text)
+}
+
+/** 메신저 원본 메시지를 말풍선 모양으로 */
+@Composable
+fun MessageBubble(text: String, maxLines: Int = Int.MAX_VALUE) {
+    Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp)) {
+        Text(
+            text, Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

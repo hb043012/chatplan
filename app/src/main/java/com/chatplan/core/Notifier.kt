@@ -15,6 +15,7 @@ import com.chatplan.ai.Extracted
 import com.chatplan.dao
 import com.chatplan.data.DetectedCandidate
 import com.chatplan.data.Schedule
+import com.chatplan.data.ScheduleStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ object Notifier {
         val body = buildString {
             append("${prettyDate(ex.date!!)} ${timeText(ex.startTime, ex.endTime)} ${ex.title}")
             ex.location?.let { append(" · $it") }
-            if (ex.status == "TENTATIVE") append("  ⚠️ 미확정")
+            if (ex.status == ScheduleStatus.TENTATIVE) append("  ⚠️ 미확정")
             conflict?.let { append("\n⚠️ 기존 일정 '${it.title}'와 겹쳐요") }
         }
         val id = c.id.toInt()

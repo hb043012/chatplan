@@ -1,5 +1,7 @@
 package com.chatplan.ai
 
+import com.chatplan.data.DetectedCandidate
+import com.chatplan.data.ScheduleStatus
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
@@ -21,7 +23,7 @@ data class Extracted(
     val startTime: String? = null,
     val endTime: String? = null,
     val location: String? = null,
-    val status: String = "CONFIRMED",
+    val status: String = ScheduleStatus.CONFIRMED,
     val type: String = "NEW",
     val preparation: List<String> = emptyList(),
 )
@@ -54,12 +56,15 @@ fun parseExtracted(raw: String): Extracted {
         startTime = o.time("startTime"),
         endTime = o.time("endTime"),
         location = o.str("location"),
-        status = if (o.str("status") == "TENTATIVE") "TENTATIVE" else "CONFIRMED",
+        status = if (o.str("status") == ScheduleStatus.TENTATIVE) ScheduleStatus.TENTATIVE else ScheduleStatus.CONFIRMED,
         type = o.str("type")?.takeIf { it in setOf("NEW", "UPDATE", "CANCEL") } ?: "NEW",
         preparation = o.optJSONArray("preparation")?.let { a -> List(a.length()) { a.optString(it) }.filter { it.isNotBlank() } }
             ?: emptyList(),
     )
 }
+
+/** 감지 후보에 저장된 AI 결과. 없거나 깨졌으면 null. */
+fun DetectedCandidate.extracted(): Extracted? = aiResultJson?.let { runCatching { parseExtracted(it) }.getOrNull() }
 
 private fun JSONObject.str(key: String) =
     if (isNull(key)) null else optString(key).trim().takeIf { it.isNotEmpty() && it != "null" }

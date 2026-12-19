@@ -39,6 +39,7 @@ import com.chatplan.core.REMIND_OPTIONS
 import com.chatplan.core.minutesOf
 import com.chatplan.core.remindLabel
 import com.chatplan.data.Schedule
+import com.chatplan.data.ScheduleStatus
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -54,7 +55,7 @@ class FormState {
     var location by mutableStateOf("")
     var memo by mutableStateOf("")
     var remind by mutableIntStateOf(60)
-    var status by mutableStateOf("CONFIRMED")
+    var status by mutableStateOf(ScheduleStatus.CONFIRMED)
 
     val error: String?
         get() {
@@ -112,7 +113,7 @@ fun ScheduleForm(f: FormState, conflict: Schedule?, modifier: Modifier = Modifie
             })
             Text("종일")
             Text("   상태: ", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Checkbox(checked = f.status == "TENTATIVE", onCheckedChange = { f.status = if (it) "TENTATIVE" else "CONFIRMED" })
+            Checkbox(checked = f.status == ScheduleStatus.TENTATIVE, onCheckedChange = { f.status = if (it) ScheduleStatus.TENTATIVE else ScheduleStatus.CONFIRMED })
             Text("미확정")
         }
         f.start?.let { start ->
