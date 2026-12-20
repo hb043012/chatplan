@@ -29,7 +29,7 @@ fun appLabel(ctx: Context, pkg: String?): String = when (pkg) {
     "com.kakao.talk" -> "카톡"
     "com.discord" -> "디코"
     "jp.naver.line.android" -> "라인"
-    "org.telegram.messenger" -> "텔레"
+    "org.telegram.messenger", "org.telegram.messenger.web" -> "텔레"
     "com.samsung.android.messaging", "com.google.android.apps.messaging" -> "문자"
     else -> runCatching { ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
 }

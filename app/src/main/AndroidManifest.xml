@@ -10,6 +10,7 @@
         <package android:name="com.discord" />
         <package android:name="jp.naver.line.android" />
         <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
         <package android:name="com.samsung.android.messaging" />
         <package android:name="com.google.android.apps.messaging" />
     </queries>

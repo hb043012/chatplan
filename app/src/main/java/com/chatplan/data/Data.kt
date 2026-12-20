@@ -144,6 +144,7 @@ private val DEFAULT_SOURCES = listOf(
     Triple("com.google.android.apps.messaging", "메시지(구글)", true),
     Triple("jp.naver.line.android", "라인", false),
     Triple("org.telegram.messenger", "텔레그램", false),
+    Triple("org.telegram.messenger.web", "텔레그램(웹 배포판)", false),
 )
 
 @Database(entities = [Schedule::class, DetectedCandidate::class, MonitoredSource::class], version = 1, exportSchema = false)
