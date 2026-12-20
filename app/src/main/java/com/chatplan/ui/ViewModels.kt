@@ -1,6 +1,9 @@
 package com.chatplan.ui
 
 import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,11 +21,14 @@ import com.chatplan.data.CandidateState
 import com.chatplan.data.DetectedCandidate
 import com.chatplan.data.MonitoredSource
 import com.chatplan.data.Schedule
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -50,6 +56,30 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun retry() = launch { Pipeline.retryPending(app) }
     fun deleteIgnored() = launch { dao.deleteIgnored() }
     fun delete(s: Schedule) = launch { Pipeline.delete(app, s) }
+
+    /** 대화 내보내기 파일 분석 중 여부 (감지함 진행 표시) */
+    var importing by mutableStateOf(false)
+        private set
+
+    fun importChat(uri: Uri) = launch {
+        importing = true
+        val msg = try {
+            val (name, text) = withContext(Dispatchers.IO) {
+                val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "대화 파일"
+                name.removeSuffix(".txt") to app.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
+            }
+            val n = Pipeline.importChat(app, name, text)
+            if (n == 0) "앞으로의 일정을 찾지 못했어요" else "일정 ${n}개를 찾았어요. 대기 탭에서 확인하세요"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            "파일을 분석하지 못했어요. 네트워크를 확인해 주세요"
+        } finally {
+            importing = false
+        }
+        Toast.makeText(app, msg, Toast.LENGTH_LONG).show()
+    }
 }
 
 /** 등록/수정 화면. 내비게이션 인자: id(수정할 일정), cand(감지 후보), date(캘린더에서 고른 날짜) */

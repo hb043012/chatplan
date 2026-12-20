@@ -24,6 +24,15 @@ object CandidateState {
     val WAITING = listOf(SUGGESTED, PENDING, FAILED)
 }
 
+object CandidateType {
+    const val NEW = "NEW"
+    const val UPDATE = "UPDATE" // 기존 일정 변경 ("8시로 미루자")
+    const val CANCEL = "CANCEL" // 기존 일정 취소
+}
+
+/** 대화 내보내기 파일에서 찾은 후보의 sourceApp */
+const val FILE_SOURCE = "file"
+
 object ScheduleStatus {
     const val CONFIRMED = "CONFIRMED"
     const val TENTATIVE = "TENTATIVE" // 미확정 ("3시쯤 어때?")
@@ -82,6 +91,10 @@ interface AppDao {
 
     @Query("SELECT * FROM schedule WHERE id = :id")
     suspend fun schedule(id: Long): Schedule?
+
+    /** 같은 채팅방에서 등록된 앞으로의 일정 (최근 등록 순). 변경·취소 제안의 대상 찾기용 */
+    @Query("SELECT * FROM schedule WHERE sourceApp = :pkg AND sourceRoom = :room AND date >= :today ORDER BY createdAt DESC")
+    suspend fun fromRoom(pkg: String, room: String, today: String): List<Schedule>
 
     @Query("SELECT * FROM schedule WHERE date = :date")
     suspend fun onDate(date: String): List<Schedule>

@@ -41,7 +41,7 @@ class MalformedAiResponse : Exception("AI 응답 형식이 올바르지 않음")
 object Keywords {
     private val pattern = Regex(
         "오늘|내일|모레|글피|다음\\s?주|이번\\s?주|주말|[월화수목금토일]요일|\\d{1,2}\\s?시|\\d{1,2}\\s?[/.]\\s?\\d{1,2}|" +
-            "\\d{1,2}월|\\d{1,2}일|오전|오후|저녁|점심|아침|회의|약속|미팅|예약|모임|정모|마감|일정|만나",
+            "\\d{1,2}월|\\d{1,2}일|오전|오후|저녁|점심|아침|회의|약속|미팅|예약|모임|정모|마감|일정|만나|취소|미루|연기|변경",
     )
 
     fun mayHaveSchedule(text: String) = pattern.containsMatchIn(text)
@@ -68,6 +68,19 @@ fun parseExtracted(raw: String): Extracted {
         preparation = o.optJSONArray("preparation")?.let { a -> List(a.length()) { a.optString(it) }.filter { it.isNotBlank() } }
             ?: emptyList(),
     )
+}
+
+/** 파일 분석 응답 {"schedules": [...]}을 검증한다. 형식이 틀린 항목은 건너뛰고, 전체가 JSON이 아니면 JSONException. */
+fun parseSchedules(raw: String): List<Triple<Extracted, String, String>> {
+    val start = raw.indexOf('{')
+    val end = raw.lastIndexOf('}')
+    if (start < 0 || end < start) throw JSONException("JSON이 없음")
+    val arr = JSONObject(raw.substring(start, end + 1)).optJSONArray("schedules") ?: return emptyList()
+    return (0 until arr.length()).mapNotNull { i ->
+        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+        val ex = runCatching { parseExtracted(o.toString()) }.getOrNull()?.takeIf { it.hasSchedule } ?: return@mapNotNull null
+        Triple(ex.copy(type = "NEW"), o.toString(), o.str("quote") ?: ex.title)
+    }
 }
 
 /** 감지 후보에 저장된 AI 결과. 없거나 깨졌으면 null. */
@@ -102,6 +115,48 @@ object Extractor {
             }
         }
         throw MalformedAiResponse()
+    }
+
+    /**
+     * 대화 내보내기 파일 전체에서 앞으로의 일정을 모두 찾는다. (결과, 결과 JSON, 근거 메시지) 목록.
+     * shortcut: 긴 파일은 마지막 MAX_FILE_CHARS자만 분석, 더 길게 보려면 구간을 나눠 여러 번 호출
+     */
+    suspend fun extractAll(text: String, now: Long): List<Triple<Extracted, String, String>> {
+        val prompt = buildFilePrompt(text.takeLast(MAX_FILE_CHARS), now)
+        repeat(2) {
+            val raw = generate(prompt)
+            try {
+                return parseSchedules(raw)
+            } catch (e: JSONException) {
+                // 다음 시도로 넘어간다
+            }
+        }
+        throw MalformedAiResponse()
+    }
+
+    private const val MAX_FILE_CHARS = 15_000
+
+    private fun buildFilePrompt(text: String, now: Long): String {
+        val today = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd (E)", Locale.KOREAN))
+        return """
+너는 메신저 대화 내보내기 파일에서 일정을 찾아 JSON으로 정리하는 도우미다.
+오늘: $today
+
+대화 파일 내용:
+$text
+
+대화에서 정해진 약속·회의·예약·마감을 모두 찾아 아래 형식의 JSON 하나만 출력한다.
+{"schedules": [{"hasSchedule": true, "title": "짧은 제목", "date": "YYYY-MM-DD", "startTime": "HH:mm 또는 null", "endTime": "HH:mm 또는 null", "location": "장소 또는 null", "status": "CONFIRMED 또는 TENTATIVE", "preparation": ["준비물"], "quote": "근거가 된 메시지 원문 한 줄"}]}
+일정이 없으면 {"schedules": []} 만 출력한다.
+
+규칙:
+- "내일", "금요일" 같은 상대 날짜는 그 메시지가 보내진 날짜를 기준으로 실제 날짜로 바꾼다.
+- 같은 약속이 여러 번 언급되면 마지막으로 정해진 내용 하나만 쓴다. 취소된 약속은 뺀다.
+- 오늘보다 이전 날짜의 일정은 뺀다.
+- 시간은 24시간제로 쓴다. 시간이 없으면 startTime은 null.
+- 아직 정해지지 않았으면 TENTATIVE, 확정이면 CONFIRMED.
+""".trim()
     }
 
     /** AI Studio 키가 있으면 Gemini REST API를 직접 부르고, 없으면 Firebase AI Logic을 쓴다. */
@@ -159,7 +214,9 @@ ${messages.joinToString("\n") { "- $it" }}
 - 시간은 24시간제로 쓴다. "오후 3시"는 15:00. 오전/오후가 없으면 문맥상 자연스러운 쪽을 고른다.
 - "3시쯤 어때?", "가능하실까요?"처럼 아직 정해지지 않았으면 TENTATIVE, 확정이면 CONFIRMED.
 - 이미 잡힌 약속을 옮기면 UPDATE, 취소하면 CANCEL, 새 약속이면 NEW.
+- UPDATE면 date·startTime은 바뀐 뒤의 값, CANCEL이면 취소되는 약속의 날짜·시간을 쓴다. 앞의 대화에서 찾을 수 없으면 기준 시각의 날짜를 쓴다.
 - 시간이 없으면 startTime은 null.
+- "11시까지 제출"처럼 마감 시각이 있으면 그 시각을 startTime으로 쓴다.
 """.trim()
     }
 }

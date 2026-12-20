@@ -2,6 +2,9 @@ package com.chatplan
 
 import com.chatplan.ai.Keywords
 import com.chatplan.ai.parseExtracted
+import com.chatplan.ai.parseSchedules
+import com.chatplan.core.applyChange
+import com.chatplan.data.Schedule
 import com.chatplan.core.overlaps
 import com.chatplan.core.prettyDate
 import org.json.JSONException
@@ -51,5 +54,31 @@ class CoreTest {
     @Test
     fun dateLabel() {
         assertEquals("12/12(토)", prettyDate("2026-12-12"))
+    }
+
+    @Test
+    fun fileSchedules() {
+        val list = parseSchedules(
+            """{"schedules": [
+              {"hasSchedule": true, "title": "스터디", "date": "2026-12-23", "startTime": "19:00", "quote": "수요일 7시 스터디"},
+              {"hasSchedule": true, "title": "날짜 없음", "date": null},
+              "깨진 항목"
+            ]}""",
+        )
+        assertEquals(1, list.size) // 날짜 없는 항목·형식이 틀린 항목은 건너뛴다
+        assertEquals("스터디", list[0].first.title)
+        assertEquals("수요일 7시 스터디", list[0].third)
+        assertTrue(parseSchedules("""{"schedules": []}""").isEmpty())
+    }
+
+    @Test
+    fun applyUpdate() {
+        val old = Schedule(id = 3, title = "롤", date = "2026-12-21", startTime = "21:00", location = "PC방", memo = "메모")
+        val ex = parseExtracted("""{"hasSchedule": true, "title": "롤", "date": "2026-12-21", "startTime": "22:00", "type": "UPDATE"}""")
+        val changed = old.applyChange(ex)
+        assertEquals("22:00", changed.startTime)
+        assertEquals("PC방", changed.location) // 말하지 않은 값은 유지
+        assertEquals("메모", changed.memo)
+        assertEquals(3L, changed.id)
     }
 }

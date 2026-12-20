@@ -14,9 +14,11 @@ object Prefs {
     val ONBOARDED = booleanPreferencesKey("onboarded")
     val REMIND_MINUTES = intPreferencesKey("remind_minutes")
     val SUGGEST_TENTATIVE = booleanPreferencesKey("suggest_tentative")
+    val SYNC_CALENDAR = booleanPreferencesKey("sync_calendar")
 
     suspend fun remind(ctx: Context) = ctx.dataStore.data.first()[REMIND_MINUTES] ?: 60
     suspend fun suggestTentative(ctx: Context) = ctx.dataStore.data.first()[SUGGEST_TENTATIVE] ?: true
+    suspend fun syncCalendar(ctx: Context) = ctx.dataStore.data.first()[SYNC_CALENDAR] ?: false
     suspend fun <T> set(ctx: Context, key: Preferences.Key<T>, value: T) {
         ctx.dataStore.edit { it[key] = value }
     }

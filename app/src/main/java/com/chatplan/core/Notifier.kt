@@ -13,6 +13,7 @@ import com.chatplan.MainActivity
 import com.chatplan.R
 import com.chatplan.ai.Extracted
 import com.chatplan.dao
+import com.chatplan.data.CandidateType
 import com.chatplan.data.DetectedCandidate
 import com.chatplan.data.Schedule
 import com.chatplan.data.ScheduleStatus
@@ -26,6 +27,7 @@ import java.time.ZoneId
 /** 출처 앱 짧은 이름 (카톡, 디코 …) */
 fun appLabel(ctx: Context, pkg: String?): String = when (pkg) {
     null -> "직접"
+    com.chatplan.data.FILE_SOURCE -> "파일"
     "com.kakao.talk" -> "카톡"
     "com.discord" -> "디코"
     "jp.naver.line.android" -> "라인"
@@ -58,25 +60,44 @@ object Notifier {
 
     fun canPost(ctx: Context) = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
-    /** "📅 [카톡 · 팀플방] 12/12(금) 15:00 도서관 회의" 제안 알림 + [등록][수정][무시] */
+    /**
+     * "📅 [카톡 · 팀플방] 12/12(금) 15:00 도서관 회의" 제안 알림 + [등록][수정][무시].
+     * target이 있으면 기존 일정 변경·취소 제안 + [변경/취소][무시].
+     */
     @SuppressLint("MissingPermission")
-    fun suggest(ctx: Context, c: DetectedCandidate, ex: Extracted, conflict: Schedule?) {
+    fun suggest(ctx: Context, c: DetectedCandidate, ex: Extracted, conflict: Schedule?, target: Schedule? = null) {
         if (!canPost(ctx)) return // 권한이 없으면 감지함에만 쌓인다
+        val newText = "${prettyDate(ex.date!!)} ${timeText(ex.startTime, ex.endTime)}"
+        val (question, confirm) = when {
+            target != null && ex.type == CandidateType.CANCEL -> "일정을 취소할까요?" to "일정 취소"
+            target != null && ex.type == CandidateType.UPDATE -> "일정을 바꿀까요?" to "변경"
+            else -> "등록할까요?" to "등록"
+        }
         val body = buildString {
-            append("${prettyDate(ex.date!!)} ${timeText(ex.startTime, ex.endTime)} ${ex.title}")
-            ex.location?.let { append(" · $it") }
+            when {
+                target != null && ex.type == CandidateType.CANCEL ->
+                    append("'${target.title}' ${prettyDate(target.date)} ${timeText(target.startTime, target.endTime)}")
+                target != null && ex.type == CandidateType.UPDATE ->
+                    append("'${target.title}' ${prettyDate(target.date)} ${timeText(target.startTime, target.endTime)} → $newText")
+                else -> {
+                    append("$newText ${ex.title}")
+                    ex.location?.let { append(" · $it") }
+                }
+            }
             if (ex.status == ScheduleStatus.TENTATIVE) append("  ⚠️ 미확정")
             conflict?.let { append("\n⚠️ 기존 일정 '${it.title}'와 겹쳐요") }
         }
         val id = c.id.toInt()
-        val notification = NotificationCompat.Builder(ctx, CH_SUGGEST)
+        val builder = NotificationCompat.Builder(ctx, CH_SUGGEST)
             .setSmallIcon(R.drawable.ic_stat_calendar)
-            .setContentTitle("📅 [${appLabel(ctx, c.sourceApp)} · ${c.sourceRoom}] 등록할까요?")
+            .setContentTitle("📅 [${appLabel(ctx, c.sourceApp)} · ${c.sourceRoom}] $question")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openApp(ctx, id * 4, Intent().putExtra(EXTRA_OPEN, "inbox")))
-            .addAction(0, "등록", broadcast(ctx, id * 4 + 1, ACTION_REGISTER, c.id))
-            .addAction(0, "수정", openApp(ctx, id * 4 + 2, Intent().putExtra(EXTRA_EDIT_CANDIDATE, c.id)))
+            .addAction(0, confirm, broadcast(ctx, id * 4 + 1, ACTION_REGISTER, c.id))
+        // 변경·취소는 기존 일정을 고치는 것이라 새 일정 폼([수정])은 띄우지 않는다
+        if (target == null) builder.addAction(0, "수정", openApp(ctx, id * 4 + 2, Intent().putExtra(EXTRA_EDIT_CANDIDATE, c.id)))
+        val notification = builder
             .addAction(0, "무시", broadcast(ctx, id * 4 + 3, ACTION_IGNORE, c.id))
             .setAutoCancel(true)
             .build()

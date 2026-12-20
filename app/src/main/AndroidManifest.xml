@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 기기 캘린더 연동 (설정에서 켤 때만 요청) -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <!-- 출처 앱 아이콘·이름을 보여주기 위해 (Android 11+ 패키지 가시성) -->
     <queries>

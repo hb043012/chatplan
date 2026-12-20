@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -102,13 +103,7 @@ private fun ChatPlanNav(request: Intent?, onHandled: () -> Unit) {
                 TABS.forEach { tab ->
                     NavigationBarItem(
                         selected = route == tab.route,
-                        onClick = {
-                            nav.navigate(tab.route) {
-                                popUpTo(Routes.HOME) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { nav.navigateTab(tab.route) },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -154,8 +149,16 @@ private fun ChatPlanNav(request: Intent?, onHandled: () -> Unit) {
         val candidateId = r.getLongExtra(Notifier.EXTRA_EDIT_CANDIDATE, 0L)
         when {
             candidateId != 0L -> nav.navigate(Routes.edit(cand = candidateId))
-            r.getStringExtra(Notifier.EXTRA_OPEN) == "inbox" -> nav.navigate(Routes.INBOX) { launchSingleTop = true }
+            // 탭과 같은 방식으로 열어야 홈 탭을 눌렀을 때 감지함이 되살아나지 않는다
+            r.getStringExtra(Notifier.EXTRA_OPEN) == "inbox" -> nav.navigateTab(Routes.INBOX)
         }
         onHandled()
     }
+}
+
+/** 하단 탭 이동: 탭마다 화면 상태를 저장·복원한다 */
+private fun NavController.navigateTab(route: String) = navigate(route) {
+    popUpTo(Routes.HOME) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
 }

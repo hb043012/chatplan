@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.chatplan.core.DeviceCalendar
 import com.chatplan.core.Prefs
 import com.chatplan.data.MonitoredSource
 import kotlinx.coroutines.launch
@@ -160,6 +161,7 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
             )
             }
             Group("일정") {
+            CalendarSyncItem(prefs?.get(Prefs.SYNC_CALENDAR) ?: false) { vm.set(Prefs.SYNC_CALENDAR, it) }
             ListItem(
                 headlineContent = { Text("기본 알림 시점") },
                 trailingContent = { RemindPicker(prefs?.get(Prefs.REMIND_MINUTES) ?: 60) { vm.set(Prefs.REMIND_MINUTES, it) } },
@@ -182,6 +184,28 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
             )
         }
     }
+}
+
+/** 기기 캘린더 연동 스위치. 켤 때 캘린더 권한을 요청하고, 거부되면 켜지 않는다. */
+@Composable
+private fun CalendarSyncItem(on: Boolean, onChange: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) onChange(true) else Toast.makeText(ctx, "캘린더 권한이 필요해요", Toast.LENGTH_SHORT).show()
+    }
+    ListItem(
+        headlineContent = { Text("기기 캘린더에도 저장") },
+        supportingContent = { Text("등록·수정·삭제를 구글·삼성 캘린더에 함께 반영해요") },
+        trailingContent = {
+            Switch(checked = on && DeviceCalendar.hasPermission(ctx), onCheckedChange = { want ->
+                when {
+                    !want -> onChange(false)
+                    DeviceCalendar.hasPermission(ctx) -> onChange(true)
+                    else -> ask.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                }
+            })
+        },
+    )
 }
 
 /** 설정 항목 묶음: 제목 + 흰 카드. 카드 안 ListItem 배경을 카드색으로 맞춘다. */

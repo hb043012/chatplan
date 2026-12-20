@@ -2,7 +2,10 @@
 
 package com.chatplan.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,9 +42,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -81,6 +86,7 @@ import com.chatplan.core.prettyDate
 import com.chatplan.core.remindLabel
 import com.chatplan.core.timeText
 import com.chatplan.data.CandidateState
+import com.chatplan.data.CandidateType
 import com.chatplan.data.DetectedCandidate
 import com.chatplan.data.Schedule
 import com.chatplan.data.ScheduleStatus
@@ -101,8 +107,13 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
     val upcoming by vm.upcoming.collectAsStateWithLifecycle()
     val waiting by vm.waitingCount.collectAsStateWithLifecycle()
     val perms = rememberPermState()
+    val ctx = LocalContext.current
     val today = LocalDate.now().toString()
-    val (todayList, later) = upcoming.partition { it.date == today }
+    // 출처 앱별 필터 (문자처럼 패키지가 여러 개인 앱은 짧은 이름으로 묶는다)
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val labels = upcoming.map { appLabel(ctx, it.sourceApp) }.distinct()
+    val shown = if (filter == null) upcoming else upcoming.filter { appLabel(ctx, it.sourceApp) == filter }
+    val (todayList, later) = shown.partition { it.date == today }
 
     Scaffold(
         floatingActionButton = {
@@ -162,6 +173,12 @@ fun HomeScreen(nav: NavController, vm: MainViewModel = viewModel()) {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(OnAccent.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = OnAccent)
                     }
+                }
+            }
+            if (labels.size > 1) item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("전체") })
+                    labels.forEach { l -> FilterChip(selected = filter == l, onClick = { filter = if (filter == l) null else l }, label = { Text(l) }) }
                 }
             }
             item { SectionTitle("오늘") }
@@ -280,8 +297,20 @@ fun InboxScreen(nav: NavController, vm: MainViewModel = viewModel()) {
     val list by remember(tab) { vm.candidates(TAB_STATES[tab]) }.collectAsStateWithLifecycle(emptyList())
     val waiting by vm.waitingCount.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text("감지함") }) }) { pad ->
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importChat(it) } }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("감지함") },
+                actions = {
+                    TextButton(enabled = !vm.importing, onClick = { pickFile.launch(arrayOf("text/plain")) }) { Text("대화 파일 분석") }
+                },
+            )
+        },
+    ) { pad ->
         Column(Modifier.padding(pad)) {
+            if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
             TabRow(selectedTabIndex = tab) {
                 listOf("대기 $waiting", "등록됨", "무시됨").forEachIndexed { i, title ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -316,6 +345,10 @@ private fun CandidateCard(c: DetectedCandidate, onRegister: () -> Unit, onEdit: 
                 Text(receivedText(c.receivedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             MessageBubble(c.originalText, maxLines = 3)
+            if (c.type != CandidateType.NEW && c.state == CandidateState.SUGGESTED) Text(
+                if (c.type == CandidateType.UPDATE) "이 채팅방에서 등록한 일정의 변경 제안이에요" else "이 채팅방에서 등록한 일정의 취소 제안이에요",
+                color = AmberText, style = MaterialTheme.typography.bodySmall,
+            )
             when {
                 ex != null && ex.hasSchedule -> ExtractedSummary(ex)
                 c.state == CandidateState.PENDING -> Text("분석 대기 중 · 네트워크가 연결되면 다시 분석해요", color = AmberText, style = MaterialTheme.typography.bodySmall)
@@ -323,8 +356,10 @@ private fun CandidateCard(c: DetectedCandidate, onRegister: () -> Unit, onEdit: 
             }
             when (c.state) {
                 CandidateState.SUGGESTED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onRegister, modifier = Modifier.weight(1f)) { Text("등록") }
-                    OutlinedButton(onClick = onEdit) { Text("수정") }
+                    Button(onClick = onRegister, modifier = Modifier.weight(1f)) {
+                        Text(when (c.type) { CandidateType.UPDATE -> "기존 일정 변경"; CandidateType.CANCEL -> "기존 일정 취소"; else -> "등록" })
+                    }
+                    if (c.type == CandidateType.NEW) OutlinedButton(onClick = onEdit) { Text("수정") }
                     TextButton(onClick = onIgnore) { Text("무시") }
                 }
                 CandidateState.PENDING, CandidateState.FAILED -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -359,7 +394,13 @@ private val FULL_DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd (E)", Locale.KOR
 @Composable
 fun DetailScreen(nav: NavController, id: Long, vm: MainViewModel = viewModel()) {
     val ctx = LocalContext.current
-    val s by remember(id) { vm.schedule(id) }.collectAsStateWithLifecycle(null)
+    val flow = remember(id) { vm.schedule(id) }
+    val s by flow.collectAsStateWithLifecycle(null)
+    // 보고 있던 일정이 알림의 [일정 취소] 등으로 지워지면 빈 화면 대신 이전 화면으로 돌아간다
+    LaunchedEffect(flow) {
+        var shown = false
+        flow.collect { if (it != null) shown = true else if (shown) nav.popBackStack() }
+    }
     val candidate by produceState<DetectedCandidate?>(null, s?.candidateId) { value = s?.candidateId?.let { vm.candidate(it) } }
     var confirmDelete by remember { mutableStateOf(false) }
 
