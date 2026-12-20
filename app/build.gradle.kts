@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application") // AGP 9: Kotlin 지원 내장
     id("org.jetbrains.kotlin.plugin.compose")
@@ -19,6 +21,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+
+        // AI Studio 키(local.properties의 GEMINI_API_KEY). 있으면 Firebase 대신 이 키로 Gemini를 부른다. git에는 안 올라간다.
+        val localProps = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        buildConfigField("String", "GEMINI_API_KEY", "\"${localProps.getProperty("GEMINI_API_KEY", "").trim()}\"")
     }
 
     compileOptions {
@@ -27,6 +35,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

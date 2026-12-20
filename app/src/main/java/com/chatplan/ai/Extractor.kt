@@ -1,13 +1,20 @@
 package com.chatplan.ai
 
+import com.chatplan.BuildConfig
 import com.chatplan.data.DetectedCandidate
 import com.chatplan.data.ScheduleStatus
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.generationConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -74,7 +81,7 @@ private fun JSONObject.time(key: String) =
 
 object Extractor {
     // 모델이 단종되면 이 이름만 바꾸면 된다
-    private const val MODEL = "gemini-2.5-flash"
+    private const val MODEL = "gemini-3.5-flash-lite"
 
     private val model by lazy {
         Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
@@ -87,7 +94,7 @@ object Extractor {
     suspend fun extract(messages: List<String>, receivedAt: Long): Pair<Extracted, String> {
         val prompt = buildPrompt(messages, receivedAt)
         repeat(2) { // 형식이 깨지면 한 번 더 요청
-            val raw = model.generateContent(prompt).text.orEmpty()
+            val raw = generate(prompt)
             try {
                 return parseExtracted(raw) to raw.trim()
             } catch (e: JSONException) {
@@ -95,6 +102,42 @@ object Extractor {
             }
         }
         throw MalformedAiResponse()
+    }
+
+    /** AI Studio 키가 있으면 Gemini REST API를 직접 부르고, 없으면 Firebase AI Logic을 쓴다. */
+    private suspend fun generate(prompt: String): String =
+        if (BuildConfig.GEMINI_API_KEY.isNotEmpty()) {
+            withContext(Dispatchers.IO) { callGeminiRest(prompt, BuildConfig.GEMINI_API_KEY) }
+        } else {
+            model.generateContent(prompt).text.orEmpty()
+        }
+
+    // shortcut: 키가 APK에 들어가므로 과제·시연용, 배포하려면 Firebase AI Logic(결제 등록)이나 서버 프록시로 바꾼다
+    private fun callGeminiRest(prompt: String, key: String): String {
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent").openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 60_000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("x-goog-api-key", key)
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (conn.responseCode !in 200..299) {
+                // 네트워크·쿼터·키 오류는 IOException → Pipeline이 '분석 대기'로 저장하고 나중에 다시 시도
+                val error = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                throw IOException("Gemini API ${conn.responseCode}: ${error.take(300)}")
+            }
+            val res = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            return res.optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
+                ?.optString("text").orEmpty()
+        } finally {
+            conn.disconnect()
+        }
     }
 
     fun buildPrompt(messages: List<String>, receivedAt: Long): String {

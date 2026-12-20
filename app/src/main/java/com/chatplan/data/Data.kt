@@ -111,6 +111,9 @@ interface AppDao {
     @Query("SELECT * FROM detected_candidate WHERE state IN ('PENDING', 'FAILED')")
     suspend fun retryable(): List<DetectedCandidate>
 
+    @Query("SELECT COUNT(*) FROM detected_candidate WHERE sourceApp = :pkg AND sourceRoom = :room AND originalText = :text AND receivedAt > :since")
+    suspend fun countSame(pkg: String, room: String, text: String, since: Long): Int
+
     @Query("DELETE FROM detected_candidate WHERE receivedAt < :before")
     suspend fun deleteCandidatesBefore(before: Long)
 

@@ -17,9 +17,12 @@ import kotlin.coroutines.cancellation.CancellationException
 object Pipeline {
     private const val TAG = "ChatPlan"
     private const val KEEP_MILLIS = 30L * 24 * 60 * 60 * 1000
+    private const val DAY_MILLIS = 24L * 60 * 60 * 1000
 
     /** 알림 감지 서비스에서 호출. messages의 마지막이 새 메시지. */
     suspend fun process(ctx: Context, pkg: String, room: String, messages: List<String>, receivedAt: Long) {
+        // 재부팅 등으로 같은 알림이 다시 올라와도 중복 제안하지 않는다
+        if (ctx.dao.countSame(pkg, room, messages.last(), receivedAt - DAY_MILLIS) > 0) return
         val candidate = DetectedCandidate(
             sourceApp = pkg, sourceRoom = room, originalText = messages.last(),
             receivedAt = receivedAt, state = CandidateState.PENDING,
